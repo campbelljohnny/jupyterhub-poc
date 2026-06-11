@@ -1,6 +1,6 @@
 # JupyterHub — Terraform + Helm Deployment
 
-A self-contained JupyterHub deployment built for portability. Designed to work on a local k3s cluster for development and as the foundation for an enterprise EKS offering where customers deploy into their own air-gapped enclaves.
+A self-contained JupyterHub deployment built for portability. Designed to work on a local k3s cluster for development.
 
 **Design goals:**
 - Ingress-agnostic — ClusterIP default with commented options for nginx, ALB, Traefik, Istio
