@@ -1,0 +1,10 @@
+# Local k3s / dev overrides — stacked on top of values.yaml.
+#
+# k3s ships Traefik via ServiceLB which binds port 80/443 on all nodes,
+# so LoadBalancer services never get an external IP assigned.
+# NodePort sidesteps this and pairs with an external reverse proxy (e.g. NPM).
+
+jupyterhub:
+  proxy:
+    service:
+      type: NodePort

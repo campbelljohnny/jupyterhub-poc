@@ -1,0 +1,12 @@
+# Copy this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is gitignored — never commit it.
+# Chart version is managed in helm/jupyterhub/Chart.yaml.
+
+# Required overrides
+jupyterhub_hostname = "jupyterhub.example.com"  # your actual hostname
+dummy_password      = "poc-password"             # PoC only — replace with real auth
+
+# Optional overrides (defaults shown)
+# kubeconfig_path    = "~/.kube/config"
+# kubeconfig_context = ""                        # leave empty for current context
+# helm_timeout       = 900

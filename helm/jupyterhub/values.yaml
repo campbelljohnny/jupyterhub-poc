@@ -1,0 +1,151 @@
+# Base values — ingress-agnostic, auth-agnostic, storage-agnostic.
+# All keys are under "jupyterhub:" because this is a wrapper chart and the
+# upstream chart is a subchart dependency of that name.
+#
+# Stack environment-specific overrides on top (values-dev.yaml, values-eks.yaml).
+
+jupyterhub:
+  # ── Hub ─────────────────────────────────────────────────────────────────────
+  hub:
+    config:
+      JupyterHub:
+        authenticator_class: dummy  # REPLACE — see auth stanzas below
+      DummyAuthenticator:
+        password: ""  # Always injected at deploy time — never set here
+    db:
+      type: sqlite-memory  # REPLACE for production — see database stanzas below
+
+  # ── Single-user servers ──────────────────────────────────────────────────────
+  singleuser:
+    image:
+      name: jupyter/base-notebook
+      # Pin to the digest currently pulled on this cluster for reproducibility:
+      # tag: "sha256:8c903974902b0e9d45d9823c2234411de0614c5c98c4bb782b3d4f55b3e435e6"
+      tag: "latest"
+    storage:
+      type: none  # REPLACE for production — see storage stanzas below
+      extraVolumes: []
+      extraVolumeMounts: []
+    cpu:
+      limit: 1
+      guarantee: 0.1
+    memory:
+      limit: 1G
+      guarantee: 256M
+
+  # ── Proxy / ingress ──────────────────────────────────────────────────────────
+  proxy:
+    service:
+      type: ClusterIP  # Ingress-agnostic default — override per environment
+    https:
+      enabled: false   # TLS is terminated at the ingress / reverse-proxy layer
+
+  # Ingress — disabled by default. Uncomment one of the blocks below.
+  #
+  # Option A — nginx Ingress Controller:
+  # ingress:
+  #   enabled: true
+  #   ingressClassName: nginx
+  #   annotations:
+  #     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  #     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  #     nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  #   hosts:
+  #     - jupyterhub.example.com
+  #   tls:
+  #     - secretName: jupyterhub-tls
+  #       hosts:
+  #         - jupyterhub.example.com
+  #
+  # Option B — AWS Load Balancer Controller (ALB, EKS):
+  # ingress:
+  #   enabled: true
+  #   ingressClassName: alb
+  #   annotations:
+  #     alb.ingress.kubernetes.io/scheme: internet-facing
+  #     alb.ingress.kubernetes.io/target-type: ip
+  #     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+  #     alb.ingress.kubernetes.io/certificate-arn: ""  # ACM cert ARN
+  #   hosts:
+  #     - jupyterhub.example.com
+  #
+  # Option C — Istio Gateway (configure Gateway + VirtualService separately)
+  # Option D — Traefik IngressRoute (configure IngressRoute CRD separately)
+
+  # ── Auth stanzas ─────────────────────────────────────────────────────────────
+  # Replace DummyAuthenticator above with your enterprise identity provider.
+  #
+  # Option A — Generic OIDC (Okta, Azure AD, Cognito, Keycloak):
+  # hub:
+  #   config:
+  #     JupyterHub:
+  #       authenticator_class: oauthenticator.generic.GenericOAuthenticator
+  #     GenericOAuthenticator:
+  #       client_id: ""
+  #       client_secret: ""  # inject via secret manager — never hardcode
+  #       oauth_callback_url: https://jupyterhub.example.com/hub/oauth_callback
+  #       authorize_url: ""
+  #       token_url: ""
+  #       userdata_url: ""
+  #       username_key: email
+  #       scope: [openid, email, profile]
+  #
+  # Option B — GitHub OAuth:
+  # hub:
+  #   config:
+  #     JupyterHub:
+  #       authenticator_class: github
+  #     GitHubOAuthenticator:
+  #       client_id: ""
+  #       client_secret: ""
+  #       oauth_callback_url: https://jupyterhub.example.com/hub/oauth_callback
+  #       allowed_organizations: [your-org]
+  #
+  # Option C — LDAP:
+  # hub:
+  #   config:
+  #     JupyterHub:
+  #       authenticator_class: ldapauthenticator.LDAPAuthenticator
+  #     LDAPAuthenticator:
+  #       server_address: ldap.example.com
+  #       bind_dn_template:
+  #         - "uid={username},ou=people,dc=example,dc=com"
+
+  # ── Database stanzas ─────────────────────────────────────────────────────────
+  # Replace sqlite-memory above for production persistence.
+  #
+  # Option A — PostgreSQL (RDS on EKS, or in-cluster):
+  # hub:
+  #   db:
+  #     type: postgres
+  #     url: postgresql://user:pass@your-rds-endpoint:5432/jupyterhub
+
+  # ── Storage stanzas ──────────────────────────────────────────────────────────
+  # Replace storage.type: none above for persistent user home directories.
+  #
+  # Option A — EBS gp3 (EKS, single-AZ):
+  # singleuser:
+  #   storage:
+  #     type: dynamic
+  #     dynamic:
+  #       storageClass: gp3
+  #       capacity: 10Gi
+  #
+  # Option B — EFS (EKS, multi-AZ — requires aws-efs-csi-driver):
+  # singleuser:
+  #   storage:
+  #     type: dynamic
+  #     dynamic:
+  #       storageClass: efs-sc
+  #       capacity: 10Gi
+
+  # ── Scheduling ───────────────────────────────────────────────────────────────
+  scheduling:
+    userScheduler:
+      enabled: false  # Enable for multi-node clusters with meaningful bin-packing needs
+
+  # ── Culling ──────────────────────────────────────────────────────────────────
+  cull:
+    enabled: true
+    timeout: 3600
+    every: 300

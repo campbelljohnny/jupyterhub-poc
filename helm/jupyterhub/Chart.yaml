@@ -1,0 +1,13 @@
+apiVersion: v2
+name: jupyterhub
+description: >
+  Enterprise JupyterHub deployment — ingress-agnostic, auth-agnostic.
+  Stack values-<env>.yaml on top of values.yaml for your environment.
+type: application
+version: 0.1.0
+appVersion: "5.4.3"
+
+dependencies:
+  - name: jupyterhub
+    version: "4.3.2"
+    repository: "https://hub.jupyter.org/helm-chart/"
