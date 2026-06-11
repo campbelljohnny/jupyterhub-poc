@@ -86,6 +86,29 @@ Values files are layered left-to-right; later files win. To add an environment, 
 
 ---
 
+## TLS termination
+
+TLS is always terminated **outside** the JupyterHub proxy pod (`proxy.https.enabled: false` in all values files). Where that happens depends on your environment:
+
+| Environment | Approach |
+|---|---|
+| Local k3s | External reverse proxy (e.g. NPM) handles TLS — enable WebSockets on the proxy host |
+| EKS + nginx | cert-manager `ClusterIssuer` + ingress `tls:` stanza — cert-manager provisions and renews the cert automatically |
+| EKS + ALB | ACM certificate ARN in the ALB ingress annotation — AWS manages the cert |
+
+For nginx + cert-manager, install cert-manager and create a `ClusterIssuer` before deploying:
+
+```bash
+helm repo add jetstack https://charts.jetstack.io
+helm install cert-manager jetstack/cert-manager \
+  --namespace cert-manager --create-namespace \
+  --set crds.enabled=true
+```
+
+Then uncomment the nginx ingress block in your values file — the `cert-manager.io/cluster-issuer` annotation handles everything from there.
+
+---
+
 ## Upgrading the upstream chart
 
 The upstream JupyterHub chart is vendored in `helm/jupyterhub/charts/`. To upgrade:

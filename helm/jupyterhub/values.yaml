@@ -42,7 +42,8 @@ jupyterhub:
 
   # Ingress — disabled by default. Uncomment one of the blocks below.
   #
-  # Option A — nginx Ingress Controller:
+  # Option A — nginx Ingress Controller + cert-manager (recommended for EKS/on-prem):
+  # Prerequisite: cert-manager installed with a ClusterIssuer named "letsencrypt-prod"
   # ingress:
   #   enabled: true
   #   ingressClassName: nginx
@@ -50,14 +51,16 @@ jupyterhub:
   #     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
   #     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
   #     nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  #     cert-manager.io/cluster-issuer: "letsencrypt-prod"  # provisions & renews cert automatically
   #   hosts:
   #     - jupyterhub.example.com
   #   tls:
-  #     - secretName: jupyterhub-tls
+  #     - secretName: jupyterhub-tls   # cert-manager populates this Secret
   #       hosts:
   #         - jupyterhub.example.com
   #
   # Option B — AWS Load Balancer Controller (ALB, EKS):
+  # TLS is via ACM — no cert-manager needed, AWS manages the certificate.
   # ingress:
   #   enabled: true
   #   ingressClassName: alb
@@ -110,6 +113,17 @@ jupyterhub:
   #       server_address: ldap.example.com
   #       bind_dn_template:
   #         - "uid={username},ou=people,dc=example,dc=com"
+  #
+  # Option D — mTLS / PKI client certificate (CAC, enterprise PKI):
+  # The edge ingress validates the client cert against a CA, extracts the CN from
+  # the subject DN, and forwards it as a trusted header. JupyterHub never sees certs.
+  # Pair with the nginx + mTLS ingress block in values-eks.yaml.
+  # hub:
+  #   config:
+  #     JupyterHub:
+  #       authenticator_class: remoteuser
+  #     RemoteUserAuthenticator:
+  #       header_name: X-Remote-User
 
   # ── Database stanzas ─────────────────────────────────────────────────────────
   # Replace sqlite-memory above for production persistence.

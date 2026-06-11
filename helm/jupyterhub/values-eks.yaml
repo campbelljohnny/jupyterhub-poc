@@ -4,6 +4,7 @@
 
 jupyterhub:
   # ── Auth ───────────────────────────────────────────────────────────────────
+  # Option A — Generic OIDC (default; see values.yaml for full stanza)
   # hub:
   #   config:
   #     JupyterHub:
@@ -48,7 +49,8 @@ jupyterhub:
   #     name: <account-id>.dkr.ecr.<region>.amazonaws.com/jupyter/base-notebook
   #     tag: "latest"  # pin to digest for production
 
-  # ── Ingress — nginx Ingress Controller ──────────────────────────────────────
+  # ── Ingress — nginx + cert-manager ─────────────────────────────────────────
+  # Prerequisite: cert-manager installed with a ClusterIssuer named "letsencrypt-prod"
   # proxy:
   #   service:
   #     type: ClusterIP
@@ -59,6 +61,53 @@ jupyterhub:
   #     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
   #     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
   #     nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  #     cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  #   hosts:
+  #     - jupyterhub.example.com
+  #   tls:
+  #     - secretName: jupyterhub-tls   # cert-manager populates this Secret
+  #       hosts:
+  #         - jupyterhub.example.com
+
+  # ── Ingress — nginx + mTLS client certificate auth ─────────────────────────
+  # Validates client certs against your CA; extracts CN from the subject DN and
+  # forwards it as X-Remote-User. Pair with auth Option D (remoteuser) above.
+  #
+  # Prerequisites:
+  #   1. cert-manager ClusterIssuer "letsencrypt-prod" (server TLS)
+  #   2. CA cert stored in a Secret in this namespace:
+  #        kubectl create secret generic client-ca -n jupyterhub \
+  #          --from-file=ca.crt=/path/to/your-ca.crt
+  #   3. nginx-ingress controller ConfigMap: allow-snippet-annotations: "true"
+  #      (disabled by default in controller >= 1.9 — enable explicitly or use
+  #       auth-snippet instead of configuration-snippet if your controller allows it)
+  #
+  # proxy:
+  #   service:
+  #     type: ClusterIP
+  # hub:
+  #   config:
+  #     JupyterHub:
+  #       authenticator_class: remoteuser
+  #     RemoteUserAuthenticator:
+  #       header_name: X-Remote-User
+  # ingress:
+  #   enabled: true
+  #   ingressClassName: nginx
+  #   annotations:
+  #     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  #     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  #     nginx.ingress.kubernetes.io/proxy-body-size: "0"
+  #     cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  #     nginx.ingress.kubernetes.io/auth-tls-verify-client: "on"
+  #     nginx.ingress.kubernetes.io/auth-tls-secret: "jupyterhub/client-ca"
+  #     nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream: "true"
+  #     nginx.ingress.kubernetes.io/configuration-snippet: |
+  #       set $ssl_cn "";
+  #       if ($ssl_client_s_dn ~ "CN=([^,]+)") {
+  #         set $ssl_cn $1;
+  #       }
+  #       proxy_set_header X-Remote-User $ssl_cn;
   #   hosts:
   #     - jupyterhub.example.com
   #   tls:
@@ -67,6 +116,7 @@ jupyterhub:
   #         - jupyterhub.example.com
 
   # ── Ingress — AWS Load Balancer Controller (ALB) ────────────────────────────
+  # TLS via ACM — AWS manages the certificate, no cert-manager needed.
   # proxy:
   #   service:
   #     type: ClusterIP
